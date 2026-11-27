@@ -134,11 +134,15 @@ details.more summary{color:var(--muted);font-size:13px;cursor:pointer}
 .sheet.show{transform:none}.sheet-bg.show{display:block}
 .sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px}
 #edTags .chip.on{background:var(--lose);border-color:var(--lose);color:#fff}
+.syncst{font-size:11px;font-weight:500;color:var(--muted);margin-left:6px;letter-spacing:0}
+.syncst.ok{color:var(--win)}.syncst.err{color:var(--lose)}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+.kv span:first-child{color:var(--muted)}
 </style>
 </head>
 <body>
 <header>
-  <h1>SF6 <span>Rank</span> 記錄</h1>
+  <h1>SF6 <span>Rank</span> 記錄 <small id="syncSt" class="syncst"></small></h1>
   <nav>
     <button data-tab="add" class="on">記錄</button>
     <button data-tab="chart">走勢</button>
@@ -243,6 +247,10 @@ details.more summary{color:var(--muted);font-size:13px;cursor:pointer}
 <!-- 設定 -->
 <section id="tab-data">
   <div class="card">
+    <h2>雲端同步（GitHub Gist）</h2>
+    <div id="syncBox"></div>
+  </div>
+  <div class="card">
     <h2>問題選項</h2>
     <div class="hint" style="margin-top:0">撳 ✕ 移除選項（舊記錄唔受影響）。</div>
     <div class="chips" id="tagManage" style="margin-top:8px"></div>
@@ -339,11 +347,12 @@ function load(){
   let d=null;
   try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}
   if(!d||!Array.isArray(d.matches))d={matches:[]};
-  d=Object.assign({customChars:[],lastChar:"",lastType:{},tags:DEFAULT_TAGS.slice(),avatars:{}},d);
+  d=Object.assign({customChars:[],lastChar:"",lastType:{},tags:DEFAULT_TAGS.slice(),avatars:{},deleted:{},su:0},d);
   // migrate old names
   d.matches.forEach(m=>{if(RENAME[m.my])m.my=RENAME[m.my];if(RENAME[m.opp])m.opp=RENAME[m.opp];
     if(!Array.isArray(m.tags))m.tags=[];
-    if(m.set==null&&m.delta==null&&typeof m.score==="number")m.set=m.score;});
+    if(m.set==null&&m.delta==null&&typeof m.score==="number")m.set=m.score;
+    if(!m.u)m.u=m.ts;});
   if(RENAME[d.lastChar])d.lastChar=RENAME[d.lastChar];
   Object.keys(RENAME).forEach(k=>{if(d.lastType[k]){d.lastType[RENAME[k]]=d.lastType[k];delete d.lastType[k];}});
   return d;
@@ -355,10 +364,24 @@ function recompute(){
     m.score=m.set!=null?m.set:(p!=null?p:0)+(m.delta||0);
     m._d=p!=null?m.score-p:(m.set!=null?null:m.delta);prev[k]=m.score;});
 }
-function save(){
+/* change tracking: every save stamps changed matches (u), records deletions, stamps settings (su) */
+const MF=["id","ts","u","my","opp","result","type","delta","set","tags","note","review","reviewed"];
+function clean(m){const o={};MF.forEach(k=>{if(m[k]!==undefined)o[k]=m[k];});return o;}
+function sig(m){const o=clean(m);delete o.u;return JSON.stringify(o);}
+function setSig(){return JSON.stringify([db.tags,db.customChars,db.avatars]);}
+let snap=new Map(),ssnap="";
+function buildSnap(){snap=new Map(db.matches.map(m=>[m.id,sig(m)]));ssnap=setSig();}
+function bump(){
+  const now=Date.now(),seen=new Set();
+  db.matches.forEach(m=>{seen.add(m.id);const j=sig(m);if(snap.get(m.id)!==j){m.u=now;snap.set(m.id,j);}});
+  [...snap.keys()].forEach(id=>{if(!seen.has(id)){db.deleted[id]=now;snap.delete(id);}});
+  const sj=setSig();if(sj!==ssnap){db.su=now;ssnap=sj;}
+}
+function persist(){
   try{localStorage.setItem(KEY,JSON.stringify(db,(k,v)=>k==="_d"||k==="score"?undefined:v));return true;}
   catch(e){toast("儲存失敗：空間唔夠或者瀏覽器唔俾存（無痕模式？）");return false;}
 }
+function save(){bump();if(!persist())return false;scheduleSync();return true;}
 function chars(){return BASE_CHARS.concat(db.customChars);}
 function $(id){return document.getElementById(id);}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2000);}
@@ -702,7 +725,7 @@ $("histList").onclick=e=>{
     if(!m.review){m.review=true;m.reviewed=false;}else if(!m.reviewed){m.reviewed=true;}else{m.review=false;m.reviewed=false;}
     save();renderHistory();return;}
   const b=e.target.closest(".del");if(!b)return;
-  if(!confirm("刪除呢局記錄？"))return;db.matches=db.matches.filter(m=>m.id!==b.dataset.id);recompute();save();renderHistory();toast("已刪除");
+  const dm=db.matches.find(x=>x.id===b.dataset.id);if(!confirm(dm&&dm.set!=null?"呢局係總分起點／校正點，刪除後之後嘅總分會計錯，要再校正。確定刪除？":"刪除呢局記錄？"))return;db.matches=db.matches.filter(m=>m.id!==b.dataset.id);recompute();save();renderHistory();toast("已刪除");
 };
 
 /* ---------- edit ---------- */
@@ -800,7 +823,7 @@ $("customChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cons
   if(db.matches.some(m=>m.my===c||m.opp===c))return toast("有記錄用緊呢個角色，唔可以刪");
   if(confirm("移除 "+c+"？")){db.customChars=db.customChars.filter(x=>x!==c);delete db.avatars[c];save();renderPickers();renderData();}};
 $("wipe").onclick=()=>{if(!db.matches.length)return;
-  if(confirm("確定刪除全部 "+db.matches.length+" 局記錄？建議先匯出備份。")&&confirm("真係確定？刪咗救唔返。")){
+  if(confirm("確定刪除全部 "+db.matches.length+" 局記錄？建議先匯出備份。"+(cfg.token?"\n已開同步：其他裝置嘅記錄都會一齊刪除。":""))&&confirm("真係確定？刪咗救唔返。")){
     db.matches=[];save();renderData();refreshAdd();toast("已全部刪除");}};
 
 /* avatar upload */
@@ -822,6 +845,7 @@ $("avFile").onchange=e=>{
 $("avClear").onclick=()=>{const c=$("avChar").value;if(!db.avatars[c])return;delete db.avatars[c];save();renderPickers();$("avChar").onchange();};
 
 function renderData(){
+  renderSyncBox();
   $("tagManage").innerHTML=db.tags.length?db.tags.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)} ✕</button>`).join(""):`<span class="hint">未有選項</span>`;
   fillSelect($("avChar"),chars(),$("avChar").value||myChar());$("avChar").onchange();
   $("customChips").innerHTML=db.customChars.length?db.customChars.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)} ✕</button>`).join(""):`<span class="hint">未有自訂角色</span>`;
@@ -832,8 +856,122 @@ function renderData(){
       return `<tr><td><div style="display:flex;align-items:center;gap:8px">${avatar(c,"sm")}${esc(c)}</div></td><td class="num">${m.length}</td><td class="num">${Math.round(w/m.length*100)}%</td><td class="num">${last.score} ${last.type}<br><span style="font-size:11px;color:var(--muted)">${rankOf(last.score,last.type)}</span></td></tr>`;}).join("")+`</table>`;
 }
 
+/* ---------- cloud sync (GitHub Gist) ---------- */
+const SKEY="sf6tracker.sync",GFILE="sf6-data.json",GDESC="SF6 Rank Tracker data";
+let cfg=(()=>{try{return JSON.parse(localStorage.getItem(SKEY))||{};}catch(e){return {};}})();
+function saveCfg(){try{localStorage.setItem(SKEY,JSON.stringify(cfg));}catch(e){}}
+let syncing=false,again=false,stimer=null,lastErr="";
+function scheduleSync(ms){if(!cfg.token)return;clearTimeout(stimer);stimer=setTimeout(()=>sync(false),ms||1500);}
+function setStatus(k,msg){
+  const el=$("syncSt");if(!el)return;
+  if(!cfg.token){el.textContent="";el.className="syncst";return;}
+  const t=cfg.last?new Date(cfg.last):null;
+  el.className="syncst "+(k==="ok"?"ok":k==="err"?"err":"");
+  el.textContent=k==="busy"?"☁ 同步中…":k==="err"?"☁ 同步失敗":k==="off"?"☁ 離線":t?`☁ ${pad(t.getHours())}:${pad(t.getMinutes())}`:"☁";
+  if(k==="err")lastErr=msg||"";
+  if($("tab-data").classList.contains("on"))renderSyncBox();
+}
+function payload(){
+  const del={};Object.keys(db.deleted).sort().forEach(k=>del[k]=db.deleted[k]);
+  return {v:1,matches:db.matches.map(clean).sort((a,b)=>a.id<b.id?-1:1),deleted:del,
+    tags:db.tags,customChars:db.customChars,avatars:db.avatars,su:db.su||0};
+}
+function merge(a,b){
+  const del={};[b.deleted||{},a.deleted||{}].forEach(d=>Object.entries(d).forEach(([k,v])=>{del[k]=Math.max(del[k]||0,v);}));
+  const map=new Map();
+  (b.matches||[]).concat(a.matches||[]).forEach(m=>{if(!m||!m.id||del[m.id])return;
+    const o=map.get(m.id);if(!o||(m.u||m.ts)>(o.u||o.ts))map.set(m.id,clean(m));});
+  const s=(a.su||0)>=(b.su||0)?a:b;
+  const d2={};Object.keys(del).sort().forEach(k=>d2[k]=del[k]);
+  return {v:1,matches:[...map.values()].sort((x,y)=>x.id<y.id?-1:1),deleted:d2,
+    tags:(s.tags||[]).slice(),customChars:(s.customChars||[]).slice(),avatars:Object.assign({},s.avatars||{}),su:s.su||0};
+}
+function stable(p){return JSON.stringify(merge(p,{v:1}));}
+function applyMerged(m){
+  const cur=payload(),next=merge(cur,m); // keep edits made while syncing
+  if(JSON.stringify(next)===JSON.stringify(cur))return false;
+  db.matches=next.matches.map(x=>Object.assign({},x,{tags:(x.tags||[]).slice()}));
+  db.deleted=next.deleted;db.tags=next.tags;db.customChars=next.customChars;db.avatars=next.avatars;db.su=next.su;
+  recompute();buildSnap();persist();
+  refreshAdd();const on=document.querySelector("nav button.on");if(on&&on.dataset.tab!=="add")on.click();
+  return true;
+}
+async function gh(path,opt){
+  opt=opt||{};
+  const r=await fetch("https://api.github.com"+path,Object.assign({cache:"no-store"},opt,{headers:Object.assign(
+    {Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json"},opt.body?{"Content-Type":"application/json"}:{})}));
+  if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e;}
+  return r.status===204?null:r.json();
+}
+async function findGist(){
+  for(let p=1;p<=10;p++){const l=await gh(`/gists?per_page=100&page=${p}`);
+    const g=l.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g)return g.id;if(l.length<100)break;}
+  return "";
+}
+async function readGist(id){
+  const g=await gh("/gists/"+id),f=g.files&&g.files[GFILE];if(!f)return null;
+  let c=f.content;if(f.truncated)c=await (await fetch(f.raw_url,{cache:"no-store"})).text();
+  return JSON.parse(c);
+}
+function errMsg(e){
+  if(!e.status)return "連唔到 GitHub（冇網？）";
+  if(e.status===401)return "Token 唔啱或者已經過期";
+  if(e.status===403||e.status===404)return "Token 冇 gist 權限，或者用咗太多次要等陣";
+  return "GitHub 回應錯誤（"+e.status+"）";
+}
+async function sync(manual){
+  if(!cfg.token)return;
+  if(syncing){again=true;return;}
+  if(!navigator.onLine){setStatus("off");return;}
+  syncing=true;setStatus("busy");
+  try{
+    if(!cfg.gistId){cfg.gistId=await findGist();saveCfg();}
+    let remote=null;
+    if(cfg.gistId){try{remote=await readGist(cfg.gistId);}catch(e){if(e.status===404){cfg.gistId="";saveCfg();}else throw e;}}
+    const merged=remote?merge(payload(),remote):merge(payload(),{v:1});
+    const changed=applyMerged(merged);
+    const out=JSON.stringify(merged);
+    if(!cfg.gistId){
+      const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:out}}})});
+      cfg.gistId=g.id;
+    }else if(!remote||out!==stable(remote)){
+      await gh("/gists/"+cfg.gistId,{method:"PATCH",body:JSON.stringify({files:{[GFILE]:{content:out}}})});
+    }
+    cfg.last=Date.now();saveCfg();setStatus("ok");
+    if(manual)toast(changed?"同步完成，已更新記錄":"同步完成");
+  }catch(e){
+    const m=errMsg(e);setStatus("err",m);if(manual)toast("同步失敗："+m);
+    if(e.status===401&&manual===true&&!cfg.last){cfg={};saveCfg();setStatus();}
+  }finally{
+    syncing=false;if(again){again=false;scheduleSync(300);}
+  }
+}
+function renderSyncBox(){
+  if(!cfg.token){
+    $("syncBox").innerHTML=`<div class="hint" style="margin-top:0">連接之後，iPhone、iPad 同電腦會自動同步同一份記錄。每部裝置都要貼一次同一個 token。</div>
+      <label>GitHub token（只需要 gist 權限）</label>
+      <input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_…">
+      <button class="btn" id="tokGo">連接並同步</button>
+      <div class="hint">Token 只會存喺呢部裝置，唔會包括喺匯出備份入面。</div>`;
+    $("tokGo").onclick=()=>{const v=$("tokIn").value.trim();if(!v)return toast("貼上 token");
+      cfg={token:v};saveCfg();renderSyncBox();sync(true);};
+    return;
+  }
+  const t=cfg.last?fmtFull(cfg.last):"未同步過";
+  $("syncBox").innerHTML=`<div class="kv"><span>狀態</span><span>${syncing?"同步中…":lastErr&&$("syncSt").classList.contains("err")?"⚠️ "+esc(lastErr):"已連接"}</span></div>
+    <div class="kv"><span>上次同步</span><span>${t}</span></div>
+    <div class="kv"><span>Gist</span><span>${cfg.gistId?`<a href="https://gist.github.com/${esc(cfg.gistId)}" target="_blank" style="color:var(--rev)">${esc(cfg.gistId.slice(0,8))}…</a>`:"未建立"}</span></div>
+    <button class="btn" id="syncNow">立即同步</button>
+    <button class="btn ghost" id="syncOff">中斷連接（呢部裝置）</button>
+    <div class="hint">開 App、每次儲存同埋返到呢個畫面都會自動同步。中斷連接唔會刪除任何記錄。</div>`;
+  $("syncNow").onclick=()=>sync(true);
+  $("syncOff").onclick=()=>{if(!confirm("喺呢部裝置中斷同步？記錄會保留。"))return;cfg={};saveCfg();setStatus();renderSyncBox();};
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync(false);});
+window.addEventListener("online",()=>sync(false));
+
 /* ---------- init ---------- */
-recompute();save();
+recompute();buildSnap();save();setStatus(cfg.last?"ok":"");sync(false);
 setType(db.lastType[myChar()]||"LP");
 refreshAdd();
 })();
