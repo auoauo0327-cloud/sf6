@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e0f14">
+<title>SF6 Rank 記錄</title>
+<style>
+:root{
+  --bg:#0e0f14;--panel:#171922;--panel2:#1f2230;--line:#2c3042;
+  --text:#e9ebf2;--muted:#8a90a6;--accent:#ff8a1f;--win:#2fd27a;--lose:#ff4d5e;--rev:#5aa9ff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:5;background:rgba(14,15,20,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 14px 0}
+h1{font-size:18px;margin:0 0 8px;letter-spacing:.5px}
+h1 span{color:var(--accent)}
+nav{display:flex;gap:4px}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:10px 0;font-size:14px;border-bottom:2px solid transparent}
+nav button.on{color:var(--text);border-color:var(--accent)}
+main{padding:14px;max-width:760px;margin:0 auto;padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:14px;color:var(--muted);margin:0 0 10px;font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+label .opt{font-size:11px;border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-left:4px}
+select,input,textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
+textarea{resize:vertical;min-height:44px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+
+/* character grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;max-height:300px;overflow:auto;padding:2px}
+.tile{background:var(--panel2);border:2px solid transparent;border-radius:10px;padding:6px 2px 5px;color:var(--text);
+  display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.15;text-align:center}
+.tile.on{border-color:var(--accent);background:#2a2216}
+.av{width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:#fff;background-size:cover;background-position:center;overflow:hidden}
+.av.sm{width:26px;height:26px;font-size:10px}
+.av.lg{width:52px;height:52px;font-size:17px}
+.picked{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;width:100%;color:var(--text);font-size:16px;font-weight:700}
+.picked .chg{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 12px;font-size:14px}
+.chip.on{background:var(--lose);border-color:var(--lose);color:#fff;font-weight:700}
+.chip.add{border-style:dashed;color:var(--muted)}
+.wl{display:flex;gap:10px}
+.wl button{flex:1;padding:16px 0;font-size:18px;font-weight:800;border-radius:12px;border:2px solid var(--line);
+  background:var(--panel2);color:var(--muted)}
+.wl .w.on{background:var(--win);border-color:var(--win);color:#08150d}
+.wl .l.on{background:var(--lose);border-color:var(--lose);color:#1a0508}
+.toggle{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:14px}
+.toggle input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--rev)}
+.toggle span{font-size:15px}
+.btn{width:100%;padding:14px;border-radius:12px;border:0;background:var(--accent);color:#111;font-weight:800;font-size:16px;margin-top:14px}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-weight:600}
+.btn.danger{background:none;color:var(--lose);border:1px solid var(--lose);font-weight:600}
+.btn.sm{width:auto;padding:9px 14px;font-size:14px;margin-top:0}
+.hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);
+  background:#fff;color:#111;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;
+  transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel2);border-radius:10px;padding:9px 8px;text-align:center}
+.stat b{display:block;font-size:17px}.stat small{color:var(--muted);font-size:11px}
+.ranges{display:flex;gap:6px;margin:4px 0 10px}
+.ranges button,.filt button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:7px 0;font-size:13px}
+.ranges button.on,.filt button.on{color:var(--text);border-color:var(--accent)}
+.filt{display:flex;gap:6px;margin-top:10px}
+.chartwrap{position:relative;width:100%;height:300px}
+canvas{width:100%;height:100%;display:block;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:#fff;color:#111;font-size:12px;border-radius:8px;
+  padding:6px 8px;white-space:nowrap;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1.45}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right}
+.W{color:var(--win);font-weight:700}.L{color:var(--lose);font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:30px 0;font-size:14px}
+.rankbadge{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;background:none;border:0;color:var(--muted);padding:10px 0;font-size:14px}
+.seg button.on{background:var(--accent);color:#111;font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.bar .name{flex:0 0 74px}
+.bar .track{flex:1;height:14px;background:var(--panel2);border-radius:7px;overflow:hidden}
+.bar .fill{height:100%;background:var(--lose);border-radius:7px}
+.bar .n{flex:0 0 86px;text-align:right;color:var(--muted)}
+/* history items */
+.item{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.item .body{flex:1;min-width:0}
+.item .top{display:flex;justify-content:space-between;gap:8px}
+.item .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.tag{display:inline-block;font-size:11px;background:rgba(255,77,94,.15);color:#ff9aa4;border-radius:5px;padding:2px 6px;margin:4px 4px 0 0}
+.note{font-size:12px;color:var(--text);background:var(--panel2);border-radius:6px;padding:5px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word}
+.acts{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.revbtn{border-radius:7px;font-size:11px;padding:5px 7px;border:1px solid var(--line);background:none;color:var(--muted);white-space:nowrap}
+.revbtn.todo{border-color:var(--rev);color:var(--rev);font-weight:700}
+.revbtn.done{color:var(--win);border-color:rgba(47,210,122,.4)}
+.del{background:none;border:0;color:var(--muted);font-size:16px;padding:2px 6px}
+.avrow{display:flex;align-items:center;gap:12px;margin-top:10px}
+.sess{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.sess:empty{display:none}
+.sess .s1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.sess .s1 b{font-size:20px}
+.sess .s2{font-size:13px;color:var(--muted);margin-top:4px}.sess .s2 b{color:var(--text)}
+.sess .s2 b.W{color:var(--win)}.sess .s2 b.L{color:var(--lose)}
+.muted{color:var(--muted);font-size:12px}
+.recent{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.recent .rl{font-size:11px;color:var(--muted);flex:0 0 auto}
+.rtile{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px;flex:0 0 auto}
+.qrow{display:flex;gap:8px;margin-bottom:8px}
+.q{flex:1;padding:15px 0;border-radius:12px;font-size:16px;font-weight:800;border:0}
+.qw{background:var(--win);color:#08150d}.ql{background:var(--lose);color:#1a0508}
+.q:active{transform:scale(.96)}
+details.more{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{color:var(--muted);font-size:13px;cursor:pointer}
+.undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:520px;margin:0 auto;
+  background:#fff;color:#111;border-radius:12px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;
+  font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.45);transform:translateY(150%);transition:transform .2s;z-index:21}
+.undo.show{transform:none}
+.undo span{flex:1}
+.undo button{background:#111;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;font-size:14px}
+.editbtn{border-radius:7px;font-size:11px;padding:5px 7px;border:1px solid var(--line);background:none;color:var(--text);white-space:nowrap}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;max-height:88vh;overflow-y:auto;overflow-x:hidden;z-index:31;
+  background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;
+  padding:14px 16px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .22s}
+.sheet.show{transform:none}.sheet-bg.show{display:block}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px}
+#edTags .chip.on{background:var(--lose);border-color:var(--lose);color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>SF6 <span>Rank</span> 記錄</h1>
+  <nav>
+    <button data-tab="add" class="on">記錄</button>
+    <button data-tab="chart">走勢</button>
+    <button data-tab="history">歷史</button>
+    <button data-tab="data">設定</button>
+  </nav>
+</header>
+
+<main>
+<!-- 記錄 -->
+<section id="tab-add" class="on">
+  <div class="sess" id="sess"></div>
+  <div class="card">
+    <label style="margin-top:0">我用的角色</label>
+    <button class="picked" id="myPicked"></button>
+    <div class="grid" id="myGrid" style="display:none;margin-top:8px"></div>
+
+    <label>對手角色</label>
+    <button class="picked" id="oppPicked"></button>
+    <div class="recent" id="oppRecent"></div>
+    <div class="grid" id="oppGrid" style="display:none;margin-top:8px"></div>
+
+    <label>呢局邊度打得唔好 <span class="opt">可選・可多選</span></label>
+    <div class="chips" id="tagChips"></div>
+    <label class="toggle"><input type="checkbox" id="review"><span>要回看呢局</span></label>
+
+    <label>快速記錄 <span class="opt">一撳即儲存</span></label>
+    <div id="quick"></div>
+
+    <label>手動輸入</label>
+    <div class="wl">
+      <button class="w" data-r="W">WIN</button>
+      <button class="l" data-r="L">LOSE</button>
+    </div>
+    <div class="row" style="margin-top:10px;align-items:stretch">
+      <input id="score" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="+52 / -40，按 Enter 儲存">
+      <button class="btn sm" id="saveBtn" style="flex:0 0 96px">儲存</button>
+    </div>
+    <div class="hint" id="scoreHint"></div>
+
+    <details class="more" id="more">
+      <summary>更多選項（備註・日期・LP/MR・校正總分）</summary>
+      <label>備註 <span class="opt">可選</span></label>
+      <textarea id="note" rows="2" placeholder="例如：第二 round 被 DI 打中三次"></textarea>
+      <label>分數類型</label>
+      <div class="seg" id="typeSeg">
+        <button data-t="LP" class="on">LP</button>
+        <button data-t="MR">MR（Master）</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="setMode"><span>呢局改為輸入「總分」（用嚟校正）</span></label>
+      <div class="hint">如果發覺記錄同遊戲入面嘅分數唔夾，剔呢個再入遊戲顯示嘅總分，之後會由呢個數繼續計。</div>
+      <label>日期時間</label>
+      <input id="when" type="datetime-local">
+      <div class="hint">留空＝而家；補記舊戰績先需要填。</div>
+    </details>
+  </div>
+</section>
+
+<!-- 走勢 -->
+<section id="tab-chart">
+  <div class="card">
+    <div class="row">
+      <div><label style="margin-top:0">角色</label><select id="chartChar"></select></div>
+      <div><label style="margin-top:0">分數</label><select id="chartType"><option>LP</option><option>MR</option></select></div>
+    </div>
+    <div class="stats" id="chartStats" style="margin-top:12px"></div>
+    <div class="ranges" id="ranges">
+      <button data-d="7">7日</button>
+      <button data-d="30" class="on">30日</button>
+      <button data-d="90">90日</button>
+      <button data-d="0">全部</button>
+    </div>
+    <div class="chartwrap"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+    <div class="hint">點擊圖上嘅點睇該局詳情。綠點＝贏，紅點＝輸，藍圈＝要回看，虛線＝段位分界。</div>
+  </div>
+  <div class="card">
+    <h2>問題統計（呢個角色・所選時段）</h2>
+    <div id="tagStats"></div>
+  </div>
+  <div class="card">
+    <h2>對各角色勝率（呢個角色）</h2>
+    <div id="matchups"></div>
+  </div>
+</section>
+
+<!-- 歷史 -->
+<section id="tab-history">
+  <div class="card">
+    <div class="row">
+      <div><label style="margin-top:0">角色</label><select id="histChar"></select></div>
+      <div><label style="margin-top:0">問題</label><select id="histTag"></select></div>
+    </div>
+    <div class="filt" id="histFilt">
+      <button data-f="all" class="on">全部</button>
+      <button data-f="todo">要回看</button>
+      <button data-f="done">已回看</button>
+    </div>
+    <div id="histList" style="margin-top:6px"></div>
+  </div>
+</section>
+
+<!-- 設定 -->
+<section id="tab-data">
+  <div class="card">
+    <h2>問題選項</h2>
+    <div class="hint" style="margin-top:0">撳 ✕ 移除選項（舊記錄唔受影響）。</div>
+    <div class="chips" id="tagManage" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px">
+      <input id="newTag" placeholder="新選項，例如：起身攻防">
+      <button class="btn sm" id="addTag">加入</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>角色頭像</h2>
+    <div class="hint" style="margin-top:0">揀角色，再上載一張圖（例如遊戲截圖）。圖片會縮細後存喺本機。</div>
+    <select id="avChar" style="margin-top:8px"></select>
+    <div class="avrow">
+      <div class="av lg" id="avPreview"></div>
+      <button class="btn sm ghost" id="avPick">上載圖片</button>
+      <button class="btn sm danger" id="avClear">移除</button>
+      <input type="file" id="avFile" accept="image/*" style="display:none">
+    </div>
+  </div>
+  <div class="card">
+    <h2>備份（重要）</h2>
+    <div class="hint" style="margin-top:0">數據存喺呢個瀏覽器入面。清除瀏覽器資料、換手機或者用無痕模式都會冇咗，所以記得間中匯出備份。</div>
+    <button class="btn" id="exportJson">匯出備份（JSON）</button>
+    <button class="btn ghost" id="exportCsv">匯出 CSV（Excel 開得）</button>
+    <label>匯入備份</label>
+    <input type="file" id="importFile" accept=".json,application/json">
+    <div class="hint">匯入會同現有記錄合併，重複嘅唔會再加。</div>
+  </div>
+  <div class="card">
+    <h2>自訂角色</h2>
+    <div class="hint" style="margin-top:0">之後出新 DLC 角色，喺度加就得。撳 ✕ 移除。</div>
+    <div class="row" style="margin-top:8px">
+      <input id="newChar" placeholder="角色名稱">
+      <button class="btn sm" id="addChar">加入</button>
+    </div>
+    <div class="chips" id="customChips" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>總覽</h2>
+    <div id="overview"></div>
+  </div>
+  <div class="card">
+    <button class="btn danger" id="wipe">刪除全部記錄</button>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-h"><b>修改記錄</b><button class="del" id="edClose">✕</button></div>
+  <div class="row">
+    <div><label style="margin-top:0">我用的角色</label><select id="edMy"></select></div>
+    <div><label style="margin-top:0">對手</label><select id="edOpp"></select></div>
+  </div>
+  <label>結果</label>
+  <div class="wl" id="edWL"><button class="w" data-r="W">WIN</button><button class="l" data-r="L">LOSE</button></div>
+  <div class="row">
+    <div><label>分數類型</label><select id="edType"><option>LP</option><option>MR</option></select></div>
+    <div><label>輸入方式</label><select id="edMode"><option value="d">分數變動</option><option value="s">總分（校正）</option></select></div>
+  </div>
+  <label id="edScoreLbl">分數變動</label>
+  <input id="edScore" type="text" autocomplete="off" enterkeyhint="done">
+  <div class="hint" id="edHint"></div>
+  <label>問題</label>
+  <div class="chips" id="edTags"></div>
+  <label>備註</label>
+  <textarea id="edNote" rows="2"></textarea>
+  <label class="toggle"><input type="checkbox" id="edReview"><span>要回看</span></label>
+  <label class="toggle" style="margin-top:8px"><input type="checkbox" id="edReviewed"><span>已回看</span></label>
+  <label>日期時間</label>
+  <input id="edWhen" type="datetime-local">
+  <button class="btn" id="edSave">儲存修改</button>
+</div>
+<div class="undo" id="undo"><span></span><button id="undoBtn">復原</button></div>
+
+<script>
+(function(){
+"use strict";
+const KEY="sf6tracker.v1";
+const BASE_CHARS=["Ryu","Ken","Luke","Jamie","Chun-Li","Guile","Kimberly","Juri","Blanka","Dhalsim",
+"E. Honda","Dee Jay","Manon","Marisa","JP","Zangief","Lily","Cammy",
+"Rashid","A.K.I.","Ed","Gouki","Vega","Terry","Mai","Elena",
+"Sagat","C. Viper","Alex","Ingrid"];
+const RENAME={"Akuma":"Gouki","M. Bison":"Vega"};
+const DEFAULT_TAGS=["對空","差合","連段","防禦","確認","凹空"];
+const RANKS=[["Rookie",0,200],["Iron",1000,400],["Bronze",3000,400],["Silver",5000,800],
+["Gold",9000,800],["Platinum",13000,1200],["Diamond",19000,1200]];
+const MASTER_LP=25000;
+
+let db=load();
+let state={result:null,opp:null,type:"LP",range:30,tags:new Set(),histF:"all"};
+
+function load(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  if(!d||!Array.isArray(d.matches))d={matches:[]};
+  d=Object.assign({customChars:[],lastChar:"",lastType:{},tags:DEFAULT_TAGS.slice(),avatars:{}},d);
+  // migrate old names
+  d.matches.forEach(m=>{if(RENAME[m.my])m.my=RENAME[m.my];if(RENAME[m.opp])m.opp=RENAME[m.opp];
+    if(!Array.isArray(m.tags))m.tags=[];
+    if(m.set==null&&m.delta==null&&typeof m.score==="number")m.set=m.score;});
+  if(RENAME[d.lastChar])d.lastChar=RENAME[d.lastChar];
+  Object.keys(RENAME).forEach(k=>{if(d.lastType[k]){d.lastType[RENAME[k]]=d.lastType[k];delete d.lastType[k];}});
+  return d;
+}
+/* score = anchor (set) or previous score + delta, per character & score type */
+function recompute(){
+  const prev={};
+  sorted(db.matches).forEach(m=>{const k=m.my+"|"+m.type,p=prev[k];
+    m.score=m.set!=null?m.set:(p!=null?p:0)+(m.delta||0);
+    m._d=p!=null?m.score-p:(m.set!=null?null:m.delta);prev[k]=m.score;});
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(db,(k,v)=>k==="_d"||k==="score"?undefined:v));return true;}
+  catch(e){toast("儲存失敗：空間唔夠或者瀏覽器唔俾存（無痕模式？）");return false;}
+}
+function chars(){return BASE_CHARS.concat(db.customChars);}
+function $(id){return document.getElementById(id);}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2000);}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function pad(n){return String(n).padStart(2,"0");}
+function localInput(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());}
+function fmtDate(ts){const d=new Date(ts);return pad(d.getDate())+"/"+pad(d.getMonth()+1);}
+function fmtFull(ts){const d=new Date(ts);return d.getFullYear()+"/"+pad(d.getMonth()+1)+"/"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+
+/* avatars: uploaded image, otherwise coloured initials */
+function hue(s){let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h;}
+function initials(n){const p=n.replace(/[^A-Za-z0-9一-鿿 ]/g," ").trim().split(/\s+/);
+  return (p.length>1?p[0][0]+p[p.length-1][0]:n.replace(/[^A-Za-z0-9一-鿿]/g,"").slice(0,2)).toUpperCase();}
+function avatar(n,cls){
+  const img=db.avatars[n];
+  if(img)return `<div class="av ${cls||""}" style="background-image:url('${img}')"></div>`;
+  return `<div class="av ${cls||""}" style="background:hsl(${hue(n)},55%,38%)">${esc(initials(n))}</div>`;
+}
+
+function rankOf(score,type){
+  if(type==="MR")return "Master";
+  if(score>=MASTER_LP)return "Master";
+  for(let i=RANKS.length-1;i>=0;i--){
+    const [n,start,step]=RANKS[i];
+    if(score>=start)return n+" "+Math.min(5,Math.floor((score-start)/step)+1);
+  }
+  return "Rookie 1";
+}
+function lpLines(){
+  const out=[];
+  RANKS.forEach(([n,s,st])=>{for(let i=0;i<5;i++)out.push({v:s+i*st,label:n+" "+(i+1),major:i===0});});
+  out.push({v:MASTER_LP,label:"Master",major:true});
+  return out;
+}
+function sorted(list){return list.slice().sort((a,b)=>a.ts-b.ts||(a.id<b.id?-1:1));}
+function matchesOf(c,type){return sorted(db.matches.filter(m=>m.my===c&&(!type||m.type===type)));}
+function charsWithData(){const s=new Set(db.matches.map(m=>m.my));return chars().filter(c=>s.has(c));}
+function allTags(){const s=new Set(db.tags);db.matches.forEach(m=>m.tags.forEach(t=>s.add(t)));return [...s];}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="tab-"+b.dataset.tab));
+  if(b.dataset.tab==="chart")renderChart();
+  if(b.dataset.tab==="history")renderHistory();
+  if(b.dataset.tab==="data")renderData();
+  window.scrollTo(0,0);
+});
+
+/* ---------- add form ---------- */
+function fillSelect(sel,list,val,allLabel){
+  sel.innerHTML=(allLabel?`<option value="">${allLabel}</option>`:"")+list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if(val!==undefined&&list.concat([""]).includes(val))sel.value=val;
+}
+function myChar(){return chars().includes(db.lastChar)?db.lastChar:"Ryu";}
+function gridHtml(sel){return chars().map(c=>`<button class="tile${sel===c?" on":""}" data-c="${esc(c)}">${avatar(c)}<span>${esc(c)}</span></button>`).join("");}
+function recentOpps(){
+  const seen=[];sorted(db.matches).reverse().forEach(m=>{if(!seen.includes(m.opp)&&seen.length<6)seen.push(m.opp);});return seen;
+}
+function renderPickers(){
+  const m=myChar();
+  $("myPicked").innerHTML=avatar(m,"sm")+`<span>${esc(m)}</span><span class="chg">轉角色 ▾</span>`;
+  $("myGrid").innerHTML=gridHtml(m);
+  $("oppPicked").innerHTML=state.opp?avatar(state.opp,"sm")+`<span>${esc(state.opp)}</span><span class="chg">全部角色 ▾</span>`
+    :`<span style="color:var(--muted);font-weight:400">未揀對手</span><span class="chg">全部角色 ▾</span>`;
+  const rec=recentOpps().filter(c=>c!==state.opp);
+  $("oppRecent").innerHTML=rec.length?`<span class="rl">最近</span>`+rec.map(c=>`<button class="rtile" data-c="${esc(c)}">${avatar(c,"sm")}<span>${esc(c)}</span></button>`).join(""):"";
+  $("oppGrid").innerHTML=gridHtml(state.opp);
+  if(!state.opp&&!rec.length)$("oppGrid").style.display="grid";
+}
+$("myPicked").onclick=()=>{const g=$("myGrid");g.style.display=g.style.display==="none"?"grid":"none";};
+$("myGrid").onclick=e=>{const b=e.target.closest(".tile");if(!b)return;
+  db.lastChar=b.dataset.c;save();$("myGrid").style.display="none";
+  setType(db.lastType[db.lastChar]||"LP");refreshAdd();};
+$("oppPicked").onclick=()=>{const g=$("oppGrid");g.style.display=g.style.display==="none"?"grid":"none";};
+function pickOpp(c){state.opp=c;$("oppGrid").style.display="none";renderPickers();}
+$("oppGrid").onclick=e=>{const b=e.target.closest(".tile");if(b)pickOpp(b.dataset.c);};
+$("oppRecent").onclick=e=>{const b=e.target.closest(".rtile");if(b)pickOpp(b.dataset.c);};
+
+function renderTagChips(){
+  $("tagChips").innerHTML=db.tags.map(t=>`<button class="chip${state.tags.has(t)?" on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("")+
+    `<button class="chip add" id="quickTag">＋ 新增</button>`;
+}
+$("tagChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;
+  if(b.id==="quickTag"){const v=(prompt("新增問題選項")||"").trim();if(!v)return;
+    if(!db.tags.includes(v)){db.tags.push(v);save();}state.tags.add(v);renderTagChips();return;}
+  const t=b.dataset.t;state.tags.has(t)?state.tags.delete(t):state.tags.add(t);renderTagChips();};
+
+document.querySelectorAll(".wl button").forEach(b=>b.onclick=()=>{
+  state.result=b.dataset.r;document.querySelectorAll(".wl button").forEach(x=>x.classList.toggle("on",x===b));updateHint();
+});
+function setType(t){state.type=t;document.querySelectorAll("#typeSeg button").forEach(x=>x.classList.toggle("on",x.dataset.t===t));}
+document.querySelectorAll("#typeSeg button").forEach(b=>b.onclick=()=>{setType(b.dataset.t);refreshAdd();});
+function lastScore(c,t){const m=matchesOf(c,t);return m.length?m[m.length-1].score:null;}
+function needSet(){return $("setMode").checked||lastScore(myChar(),state.type)==null;}
+$("setMode").onchange=refreshAdd;
+
+/* common deltas for quick chips */
+function quickVals(sign){
+  const list=matchesOf(myChar(),state.type).filter(m=>m._d!=null&&m._d!==0&&Math.sign(m._d)===sign&&(m.result==="W")===(sign>0)).slice(-40).reverse();
+  const cnt=new Map();list.forEach((m,i)=>{const v=m._d;const c=cnt.get(v)||{n:0,r:i};c.n++;cnt.set(v,c);});
+  return [...cnt.entries()].sort((a,b)=>b[1].n-a[1].n||a[1].r-b[1].r).slice(0,4).map(e=>e[0]).sort((a,b)=>Math.abs(b)-Math.abs(a));
+}
+function renderQuick(){
+  if(needSet()){$("quick").innerHTML=`<div class="hint" style="margin:0">${lastScore(myChar(),state.type)==null?"第一次記錄呢個角色：請用下面手動輸入「而家嘅總分」。":"校正模式：請用手動輸入。"}</div>`;return;}
+  const w=quickVals(1),l=quickVals(-1);
+  if(!w.length&&!l.length){$("quick").innerHTML=`<div class="hint" style="margin:0">用手動輸入記幾局之後，常用嘅分數會喺度出現，之後一撳就得。</div>`;return;}
+  $("quick").innerHTML=`<div class="qrow">${w.map(v=>`<button class="q qw" data-v="${v}">WIN +${v}</button>`).join("")}</div>`+
+    `<div class="qrow">${l.map(v=>`<button class="q ql" data-v="${v}">LOSE ${v}</button>`).join("")}</div>`;
+}
+$("quick").onclick=e=>{const b=e.target.closest(".q");if(!b)return;const v=+b.dataset.v;
+  commit(v>0?"W":"L",v,null);};
+
+/* parse "+52" / "-40" / "52" ; sign decides WIN/LOSE */
+function parseInput(){
+  const t=$("score").value.trim().replace(/[＋]/g,"+").replace(/[－—–−]/g,"-").replace(/\s/g,"");
+  const m=t.match(/^([+-]?)(\d+(?:\.\d+)?)$/);
+  if(!m)return null;
+  return {sign:m[1]||null,n:parseFloat(m[2])};
+}
+function effResult(p){return p&&p.sign?(p.sign==="-"?"L":"W"):(state.result||"W");}
+function showResult(r){document.querySelectorAll(".wl button").forEach(x=>x.classList.toggle("on",x.dataset.r===r));}
+function updateHint(){
+  const c=myChar(),last=lastScore(c,state.type),set=needSet();
+  $("score").placeholder=set?"而家嘅總分，例如 9450":"+52 / -40，按 Enter 儲存";
+  const p=parseInput(),txt=$("score").value.trim();
+  let h=last!=null?`而家 ${last} ${state.type}（${rankOf(last,state.type)}）`:`${c} 未有 ${state.type} 記錄`;
+  if(txt&&!p&&txt!=="-"&&txt!=="+")h+="　⚠️ 只可以入數字，例如 +52 或 -40";
+  else if(p){
+    if(set){if(last!=null){const d=p.n-last;h+=` → 校正為 ${p.n}（${d>=0?"+":""}${d}）`;}}
+    else{const r=effResult(p);if(p.sign)showResult(r);
+      const d=(r==="W"?1:-1)*p.n;h+=` → ${r==="W"?"WIN +":"LOSE -"}${p.n} = ${last+d}`;}
+  }
+  $("scoreHint").textContent=h;
+}
+$("score").oninput=updateHint;
+$("score").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();$("saveBtn").click();}};
+
+$("saveBtn").onclick=()=>{
+  const p=parseInput();
+  if(!p)return toast(needSet()?"輸入而家嘅總分":"輸入分數變動，例如 +52 或 -40");
+  if(needSet()){
+    if(!p.sign&&!state.result)return toast("校正模式：揀 WIN 定 LOSE");
+    commit(p.sign?effResult(p):state.result,null,p.n);
+  }else{const r=effResult(p);commit(r,(r==="W"?1:-1)*p.n,null);}
+};
+
+function commit(result,delta,set){
+  const my=myChar();
+  if(!state.opp)return toast("揀對手角色");
+  const ts=$("when").value?new Date($("when").value).getTime():Date.now();
+  const rec={id:uid(),ts,my,opp:state.opp,result,type:state.type,
+    tags:[...state.tags],note:$("note").value.trim(),review:$("review").checked,reviewed:false};
+  if(set!=null)rec.set=set;else rec.delta=delta;
+  db.matches.push(rec);db.lastChar=my;db.lastType[my]=state.type;recompute();
+  if(!save()){db.matches.pop();recompute();return;}
+  // reset per-match fields; keep opponent for rematch
+  state.result=null;state.tags.clear();
+  document.querySelectorAll(".wl button").forEach(x=>x.classList.remove("on"));
+  $("note").value="";$("review").checked=false;$("setMode").checked=false;$("score").value="";$("score").blur();
+  $("when").value="";$("more").open=false;
+  refreshAdd();
+  const d=rec._d;
+  undoToast(`${result==="W"?"WIN":"LOSE"} vs ${rec.opp}　${d!=null?(d>=0?"+":"")+d+" → ":""}${rec.score}`,rec.id);
+}
+
+/* session = matches with gaps under 60 min, ending with latest */
+function renderSession(){
+  const c=myChar(),t=state.type,list=matchesOf(c,t);
+  if(!list.length){$("sess").innerHTML="";return;}
+  const last=list[list.length-1];let i=list.length-1;
+  while(i>0&&list[i].ts-list[i-1].ts<36e5)i--;
+  const fresh=Date.now()-last.ts<36e5;
+  const ses=fresh?list.slice(i):[];
+  const w=ses.filter(m=>m.result==="W").length,l=ses.length-w;
+  const net=ses.reduce((a,m)=>a+(m._d||0),0);
+  let st=0,k=list.length-1;const r=last.result;while(k>=0&&list[k].result===r){st++;k--;}
+  const nx=nextRank(last.score,t);
+  $("sess").innerHTML=`<div class="s1"><span>${avatar(c,"sm")}</span><b>${last.score}</b> ${t}<span class="rankbadge">${rankOf(last.score,t)}</span>${nx?`<span class="muted">差 ${nx.need} 到 ${nx.name}</span>`:""}</div>`+
+    `<div class="s2">${ses.length?`今場 <b>${w}-${l}</b>　<b class="${net>=0?"W":"L"}">${net>=0?"+":""}${net}</b>　`:"今場未開波　"}${r==="W"?"連勝":"連敗"} <b class="${r}">${st}</b></div>`;
+}
+function nextRank(score,t){
+  if(t!=="LP"||score>=MASTER_LP)return null;
+  const b=lpLines().find(l=>l.v>score);return b?{need:b.v-score,name:b.label}:null;
+}
+function refreshAdd(){renderPickers();renderTagChips();renderQuick();renderSession();updateHint();}
+
+/* undo bar */
+function undoToast(msg,id){
+  const u=$("undo");u.querySelector("span").textContent=msg;u.dataset.id=id;u.classList.add("show");
+  clearTimeout(u._h);u._h=setTimeout(()=>u.classList.remove("show"),6000);
+}
+$("undoBtn").onclick=()=>{const u=$("undo");const id=u.dataset.id;
+  db.matches=db.matches.filter(m=>m.id!==id);recompute();save();u.classList.remove("show");refreshAdd();toast("已復原");};
+
+/* ---------- chart ---------- */
+const cv=$("cv"),tip=$("tip");let pts=[];
+function refreshChartSelects(){
+  const list=charsWithData();const cur=$("chartChar").value||db.lastChar;
+  fillSelect($("chartChar"),list.length?list:chars(),cur);
+  const types=new Set(db.matches.filter(m=>m.my===$("chartChar").value).map(m=>m.type));
+  if(!$("chartType")._touched){$("chartType").value=types.has("MR")&&(db.lastType[$("chartChar").value]==="MR"||!types.has("LP"))?"MR":"LP";}
+}
+$("chartChar").onchange=()=>{$("chartType")._touched=false;renderChart();};
+$("chartType").onchange=()=>{$("chartType")._touched=true;renderChart();};
+$("ranges").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.range=+b.dataset.d;
+  document.querySelectorAll("#ranges button").forEach(x=>x.classList.toggle("on",x===b));renderChart();};
+function inRange(m){return !state.range||m.ts>=Date.now()-state.range*864e5;}
+
+function renderChart(){
+  refreshChartSelects();
+  const c=$("chartChar").value,t=$("chartType").value;
+  const all=matchesOf(c,t),data=all.filter(inRange);
+  const allChar=db.matches.filter(m=>m.my===c);
+  const w=allChar.filter(m=>m.result==="W").length,n=allChar.length;
+  const cur=all.length?all[all.length-1].score:null,peak=all.length?Math.max(...all.map(m=>m.score)):null;
+  const rw=data.filter(m=>m.result==="W").length;
+  $("chartStats").innerHTML=
+    `<div class="stat"><b>${cur??"-"}</b><small>而家 ${t}</small></div>`+
+    `<div class="stat"><b>${peak??"-"}</b><small>最高</small></div>`+
+    `<div class="stat"><b>${n?Math.round(w/n*100)+"%":"-"}</b><small>總勝率 ${w}-${n-w}</small></div>`+
+    `<div class="stat"><b>${data.length?Math.round(rw/data.length*100)+"%":"-"}</b><small>期內 ${rw}-${data.length-rw}</small></div>`+
+    (cur!=null?`<div style="grid-column:1/-1;text-align:center"><span class="rankbadge">${rankOf(cur,t)}</span></div>`:"");
+  drawChart(data,t);
+  renderTagStats(allChar.filter(inRange));
+  renderMatchups(c);
+}
+
+function drawChart(data,t){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);tip.style.display="none";pts=[];
+  const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
+  g.font="11px -apple-system,sans-serif";
+  if(!data.length){g.fillStyle=col("--muted");g.textAlign="center";g.fillText("呢段時間未有記錄",W/2,H/2);return;}
+  const L=48,R=10,T=12,B=28,pw=W-L-R,ph=H-T-B;
+  let lo=Math.min(...data.map(d=>d.score)),hi=Math.max(...data.map(d=>d.score));
+  const padv=Math.max((hi-lo)*0.12,t==="MR"?15:100);lo-=padv;hi+=padv;
+  const y=v=>T+ph-(v-lo)/(hi-lo)*ph;
+  const x=i=>data.length===1?L+pw/2:L+i*(pw/(data.length-1));
+  g.strokeStyle=col("--line");g.lineWidth=1;g.fillStyle=col("--muted");g.textAlign="right";g.textBaseline="middle";
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=y(v);g.beginPath();g.moveTo(L,yy);g.lineTo(W-R,yy);g.stroke();g.fillText(Math.round(v),L-6,yy);}
+  if(t==="LP"){
+    g.setLineDash([4,4]);g.textAlign="left";
+    lpLines().filter(l=>l.v>lo&&l.v<hi).forEach(l=>{
+      const yy=y(l.v);g.strokeStyle=l.major?"rgba(255,138,31,.75)":"rgba(255,138,31,.3)";
+      g.beginPath();g.moveTo(L,yy);g.lineTo(W-R,yy);g.stroke();
+      g.fillStyle=l.major?col("--accent"):"rgba(255,138,31,.6)";g.fillText(l.label,L+4,yy-7);
+    });
+    g.setLineDash([]);
+  }
+  g.fillStyle=col("--muted");g.textAlign="center";g.textBaseline="top";
+  let lastLbl=-1e9,lastDay="";
+  data.forEach((d,i)=>{const day=new Date(d.ts).toDateString();if(day!==lastDay){lastDay=day;const xx=x(i);
+    if(xx-lastLbl>44){g.fillText(fmtDate(d.ts),xx,H-B+8);g.strokeStyle=col("--line");g.beginPath();g.moveTo(xx,T+ph);g.lineTo(xx,T+ph+4);g.stroke();lastLbl=xx;}}});
+  const grad=g.createLinearGradient(0,T,0,T+ph);grad.addColorStop(0,"rgba(255,138,31,.28)");grad.addColorStop(1,"rgba(255,138,31,0)");
+  g.beginPath();data.forEach((d,i)=>i?g.lineTo(x(i),y(d.score)):g.moveTo(x(i),y(d.score)));
+  g.lineTo(x(data.length-1),T+ph);g.lineTo(x(0),T+ph);g.closePath();g.fillStyle=grad;g.fill();
+  g.beginPath();data.forEach((d,i)=>i?g.lineTo(x(i),y(d.score)):g.moveTo(x(i),y(d.score)));
+  g.strokeStyle=col("--accent");g.lineWidth=2;g.lineJoin="round";g.stroke();
+  const r=data.length>80?2:3.5;
+  data.forEach((d,i)=>{const px=x(i),py=y(d.score);pts.push({x:px,y:py,d,prev:i?data[i-1].score:null});
+    if(d.review&&!d.reviewed){g.beginPath();g.arc(px,py,r+3.5,0,Math.PI*2);g.strokeStyle=col("--rev");g.lineWidth=1.8;g.stroke();}
+    g.beginPath();g.arc(px,py,r,0,Math.PI*2);g.fillStyle=d.result==="W"?col("--win"):col("--lose");g.fill();});
+}
+function showTip(ev){
+  if(!pts.length)return;const rect=cv.getBoundingClientRect();
+  const p=ev.touches?ev.touches[0]:ev;const mx=p.clientX-rect.left;
+  let best=pts[0];pts.forEach(q=>{if(Math.abs(q.x-mx)<Math.abs(best.x-mx))best=q;});
+  const d=best.d,delta=best.prev!=null?d.score-best.prev:null;
+  tip.innerHTML=`<b>${fmtFull(d.ts)}</b><br>vs ${esc(d.opp)} · <span class="${d.result}">${d.result==="W"?"WIN":"LOSE"}</span><br>${d.score} ${d.type}${delta!=null?` (${delta>=0?"+":""}${delta})`:""} · ${rankOf(d.score,d.type)}`+
+    (d.tags.length?`<br>問題：${d.tags.map(esc).join("、")}`:"")+(d.review?`<br>${d.reviewed?"✓ 已回看":"📺 要回看"}`:"");
+  tip.style.display="block";
+  const tw=tip.offsetWidth;let left=best.x+10;if(left+tw>rect.width)left=best.x-tw-10;
+  tip.style.left=Math.max(0,left)+"px";tip.style.top=Math.max(0,best.y-70)+"px";
+}
+cv.addEventListener("click",showTip);cv.addEventListener("touchmove",showTip,{passive:true});cv.addEventListener("mousemove",showTip);
+cv.addEventListener("mouseleave",()=>tip.style.display="none");
+window.addEventListener("resize",()=>{if($("tab-chart").classList.contains("on"))renderChart();});
+
+function renderTagStats(list){
+  if(!list.length){$("tagStats").innerHTML=`<div class="empty">未有記錄</div>`;return;}
+  const cnt={},inLoss={},oppBy={};
+  list.forEach(m=>m.tags.forEach(t=>{cnt[t]=(cnt[t]||0)+1;if(m.result==="L")inLoss[t]=(inLoss[t]||0)+1;
+    (oppBy[t]=oppBy[t]||{})[m.opp]=(oppBy[t][m.opp]||0)+1;}));
+  const losses=list.filter(m=>m.result==="L").length;
+  const tagged=list.filter(m=>m.tags.length).length;
+  const rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  if(!rows.length){$("tagStats").innerHTML=`<div class="empty">呢段時間未有標記問題</div>`;return;}
+  const max=rows[0][1];
+  $("tagStats").innerHTML=`<div class="hint" style="margin:0 0 6px">${list.length} 局入面有 ${tagged} 局標記咗問題；${losses} 場輸</div>`+
+    rows.map(([t,n])=>{const top=Object.entries(oppBy[t]).sort((a,b)=>b[1]-a[1])[0];
+      return `<div class="bar"><span class="name">${esc(t)}</span><div class="track"><div class="fill" style="width:${n/max*100}%"></div></div><span class="n">${n} 次${losses?` · 輸${Math.round((inLoss[t]||0)/losses*100)}%`:""}</span></div>`+
+      `<div class="hint" style="margin:-4px 0 6px 82px">最多出現：vs ${esc(top[0])}（${top[1]}）</div>`;}).join("")+
+    `<div class="hint">「輸 X%」＝喺輸咗嘅局入面，有幾多成標記咗呢個問題。</div>`;
+}
+
+function renderMatchups(c){
+  const m=db.matches.filter(x=>x.my===c);
+  if(!m.length){$("matchups").innerHTML=`<div class="empty">未有記錄</div>`;return;}
+  const map={};m.forEach(x=>{(map[x.opp]=map[x.opp]||{w:0,l:0})[x.result==="W"?"w":"l"]++;});
+  const rows=Object.entries(map).map(([o,v])=>({o,...v,n:v.w+v.l,p:v.w/(v.w+v.l)})).sort((a,b)=>b.n-a.n);
+  $("matchups").innerHTML=`<table><tr><th>對手</th><th class="num">場數</th><th class="num">勝-負</th><th class="num">勝率</th></tr>`+
+    rows.map(r=>`<tr><td><div style="display:flex;align-items:center;gap:8px">${avatar(r.o,"sm")}${esc(r.o)}</div></td><td class="num">${r.n}</td><td class="num">${r.w}-${r.l}</td><td class="num ${r.p>=.5?"W":"L"}">${Math.round(r.p*100)}%</td></tr>`).join("")+`</table>`+
+    `<div class="hint">場數少（例如少過 5 場）嘅勝率參考價值唔高。</div>`;
+}
+
+/* ---------- history ---------- */
+$("histChar").onchange=renderHistory;$("histTag").onchange=renderHistory;
+$("histFilt").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.histF=b.dataset.f;
+  document.querySelectorAll("#histFilt button").forEach(x=>x.classList.toggle("on",x===b));renderHistory();};
+function renderHistory(){
+  fillSelect($("histChar"),charsWithData(),$("histChar").value,"全部角色");
+  fillSelect($("histTag"),allTags(),$("histTag").value,"全部");
+  const todo=db.matches.filter(m=>m.review&&!m.reviewed).length;
+  document.querySelector('#histFilt [data-f="todo"]').textContent="要回看"+(todo?` (${todo})`:"");
+  const c=$("histChar").value,tg=$("histTag").value,f=state.histF;
+  const list=sorted(db.matches.filter(m=>(!c||m.my===c)&&(!tg||m.tags.includes(tg))&&
+    (f==="all"||(f==="todo"&&m.review&&!m.reviewed)||(f==="done"&&m.review&&m.reviewed)))).reverse();
+  if(!list.length){$("histList").innerHTML=`<div class="empty">${f==="todo"?"冇要回看嘅對局 👍":"未有記錄"}</div>`;return;}
+  $("histList").innerHTML=list.slice(0,500).map(m=>`<div class="item">
+    ${avatar(m.opp,"sm")}
+    <div class="body">
+      <div class="top"><span>${esc(m.my)} <span style="color:var(--muted)">vs</span> ${esc(m.opp)}</span><span class="${m.result}">${m.result}</span></div>
+      <div class="meta">${fmtFull(m.ts)} · ${m._d!=null?`<b class="${m._d>=0?"W":"L"}">${m._d>=0?"+":""}${m._d}</b> → `:""}${m.score} ${m.type}${m.set!=null?" · 校正":""}</div>
+      ${m.tags.length?`<div>${m.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:""}
+      ${m.note?`<div class="note">${esc(m.note)}</div>`:""}
+    </div>
+    <div class="acts">
+      <button class="revbtn ${m.review?(m.reviewed?"done":"todo"):""}" data-rev="${m.id}">${m.review?(m.reviewed?"✓ 已回看":"📺 要回看"):"＋回看"}</button>
+      <button class="editbtn" data-edit="${m.id}">✎ 修改</button>
+      <button class="del" data-id="${m.id}">✕</button>
+    </div></div>`).join("")+
+    `<div class="hint">「回看」掣：撳一下 要回看 → 已回看 → 取消。</div>`;
+}
+$("histList").onclick=e=>{
+  const ed=e.target.closest("[data-edit]");if(ed)return openEdit(ed.dataset.edit);
+  const r=e.target.closest("[data-rev]");
+  if(r){const m=db.matches.find(x=>x.id===r.dataset.rev);if(!m)return;
+    if(!m.review){m.review=true;m.reviewed=false;}else if(!m.reviewed){m.reviewed=true;}else{m.review=false;m.reviewed=false;}
+    save();renderHistory();return;}
+  const b=e.target.closest(".del");if(!b)return;
+  if(!confirm("刪除呢局記錄？"))return;db.matches=db.matches.filter(m=>m.id!==b.dataset.id);recompute();save();renderHistory();toast("已刪除");
+};
+
+/* ---------- edit ---------- */
+let ed=null;
+function openEdit(id){
+  const m=db.matches.find(x=>x.id===id);if(!m)return;
+  ed={id,result:m.result,tags:new Set(m.tags)};
+  const cl=chars().slice();[m.my,m.opp].forEach(c=>{if(!cl.includes(c))cl.push(c);});
+  fillSelect($("edMy"),cl,m.my);fillSelect($("edOpp"),cl,m.opp);
+  $("edType").value=m.type;$("edMode").value=m.set!=null?"s":"d";
+  $("edScore").value=m.set!=null?m.set:(m.delta>0?"+":m.result==="L"?"-":"")+Math.abs(m.delta||0);
+  $("edNote").value=m.note||"";$("edReview").checked=!!m.review;$("edReviewed").checked=!!m.reviewed;
+  $("edWhen").value=localInput(new Date(m.ts));
+  edWL();edTagsRender();edModeChg();
+  $("sheet").classList.add("show");$("sheetBg").classList.add("show");
+}
+function closeEdit(){$("sheet").classList.remove("show");$("sheetBg").classList.remove("show");ed=null;}
+$("edClose").onclick=closeEdit;$("sheetBg").onclick=closeEdit;
+function edWL(){document.querySelectorAll("#edWL button").forEach(b=>b.classList.toggle("on",b.dataset.r===ed.result));}
+document.querySelectorAll("#edWL button").forEach(b=>b.onclick=()=>{ed.result=b.dataset.r;
+  if($("edMode").value==="d"){const v=$("edScore").value.trim().replace(/^[+\-＋－]/,"");if(v)$("edScore").value=(ed.result==="W"?"+":"-")+v;}
+  edWL();edHintUpd();});
+function edTagsRender(){
+  const all=[...new Set(db.tags.concat([...ed.tags]))];
+  $("edTags").innerHTML=all.map(t=>`<button class="chip${ed.tags.has(t)?" on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+}
+$("edTags").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;ed.tags.has(t)?ed.tags.delete(t):ed.tags.add(t);edTagsRender();};
+function edModeChg(){$("edScoreLbl").textContent=$("edMode").value==="s"?"總分":"分數變動（+52 / -40）";edHintUpd();}
+$("edMode").onchange=edModeChg;
+function edParse(){
+  const t=$("edScore").value.trim().replace(/[＋]/g,"+").replace(/[－—–−]/g,"-").replace(/\s/g,"");
+  const m=t.match(/^([+-]?)(\d+(?:\.\d+)?)$/);return m?{sign:m[1]||null,n:parseFloat(m[2])}:null;
+}
+function edHintUpd(){
+  const p=edParse();
+  if(!p){$("edHint").textContent=$("edScore").value.trim()?"⚠️ 只可以入數字":"";return;}
+  if($("edMode").value==="d"&&p.sign){ed.result=p.sign==="-"?"L":"W";edWL();}
+  $("edHint").textContent=$("edMode").value==="s"?`總分設為 ${p.n}，之後嘅記錄會由呢個數繼續計`:
+    `${ed.result==="W"?"WIN +":"LOSE -"}${p.n}；之後嘅總分會自動重新計`;
+}
+$("edScore").oninput=edHintUpd;
+$("edScore").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();$("edSave").click();}};
+$("edReviewed").onchange=()=>{if($("edReviewed").checked)$("edReview").checked=true;};
+$("edReview").onchange=()=>{if(!$("edReview").checked)$("edReviewed").checked=false;};
+$("edSave").onclick=()=>{
+  const m=db.matches.find(x=>x.id===ed.id);if(!m)return closeEdit();
+  const p=edParse();if(!p)return toast("分數格式唔啱");
+  const backup=JSON.stringify(m);
+  m.my=$("edMy").value;m.opp=$("edOpp").value;m.result=ed.result;m.type=$("edType").value;
+  if($("edMode").value==="s"){m.set=p.n;delete m.delta;}
+  else{m.delta=(ed.result==="W"?1:-1)*p.n;delete m.set;}
+  m.tags=[...ed.tags];m.note=$("edNote").value.trim();
+  m.review=$("edReview").checked;m.reviewed=m.review&&$("edReviewed").checked;
+  if($("edWhen").value)m.ts=new Date($("edWhen").value).getTime();
+  recompute();
+  if(!save()){Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,JSON.parse(backup));recompute();return;}
+  closeEdit();renderHistory();refreshAdd();toast("已修改");
+};
+
+/* ---------- settings ---------- */
+function download(name,text,type){
+  const blob=new Blob([text],{type});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function stamp(){const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
+$("exportJson").onclick=()=>{download("sf6-backup-"+stamp()+".json",JSON.stringify(db),"application/json");toast("已匯出 "+db.matches.length+" 局");};
+$("exportCsv").onclick=()=>{
+  const rows=[["datetime","my_character","opponent","result","change","score","type","rank","issues","note","review"]].concat(
+    sorted(db.matches).map(m=>[fmtFull(m.ts),m.my,m.opp,m.result,m._d??"",m.score,m.type,rankOf(m.score,m.type),m.tags.join(" / "),m.note||"",m.review?(m.reviewed?"reviewed":"to review"):""]));
+  download("sf6-matches-"+stamp()+".csv","﻿"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv");
+};
+$("importFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{
+    const d=JSON.parse(rd.result);if(!d||!Array.isArray(d.matches))throw 0;
+    const ids=new Set(db.matches.map(m=>m.id));let added=0;
+    d.matches.forEach(m=>{if(m&&m.id&&!ids.has(m.id)&&(m.set!=null||m.delta!=null||typeof m.score==="number")&&m.my&&m.opp){
+      if(m.set==null&&m.delta==null)m.set=m.score;
+      if(RENAME[m.my])m.my=RENAME[m.my];if(RENAME[m.opp])m.opp=RENAME[m.opp];if(!Array.isArray(m.tags))m.tags=[];
+      db.matches.push(m);added++;}});
+    (d.customChars||[]).forEach(c=>{if(!chars().includes(c))db.customChars.push(c);});
+    (d.tags||[]).forEach(t=>{if(!db.tags.includes(t))db.tags.push(t);});
+    Object.entries(d.avatars||{}).forEach(([k,v])=>{if(!db.avatars[k])db.avatars[k]=v;});
+    recompute();save();refreshAdd();renderData();toast("匯入咗 "+added+" 局");
+  }catch(err){toast("檔案格式唔啱");}e.target.value="";};
+  rd.readAsText(f);
+};
+$("addTag").onclick=()=>{const v=$("newTag").value.trim();if(!v)return;if(db.tags.includes(v))return toast("已經有呢個選項");
+  db.tags.push(v);save();$("newTag").value="";renderData();renderTagChips();toast("已加入 "+v);};
+$("tagManage").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;
+  if(confirm("移除選項「"+t+"」？舊記錄會保留。")){db.tags=db.tags.filter(x=>x!==t);state.tags.delete(t);save();renderData();renderTagChips();}};
+$("addChar").onclick=()=>{const v=$("newChar").value.trim();if(!v)return;if(chars().includes(v))return toast("已經有呢個角色");
+  db.customChars.push(v);save();$("newChar").value="";renderPickers();renderData();toast("已加入 "+v);};
+$("customChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const c=b.dataset.c;
+  if(db.matches.some(m=>m.my===c||m.opp===c))return toast("有記錄用緊呢個角色，唔可以刪");
+  if(confirm("移除 "+c+"？")){db.customChars=db.customChars.filter(x=>x!==c);delete db.avatars[c];save();renderPickers();renderData();}};
+$("wipe").onclick=()=>{if(!db.matches.length)return;
+  if(confirm("確定刪除全部 "+db.matches.length+" 局記錄？建議先匯出備份。")&&confirm("真係確定？刪咗救唔返。")){
+    db.matches=[];save();renderData();refreshAdd();toast("已全部刪除");}};
+
+/* avatar upload */
+$("avChar").onchange=()=>{$("avPreview").outerHTML=avatar($("avChar").value,"lg").replace('class="av lg"','class="av lg" id="avPreview"');};
+$("avPick").onclick=()=>$("avFile").click();
+$("avFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const c=$("avChar").value;
+  const img=new Image();const url=URL.createObjectURL(f);
+  img.onload=()=>{
+    const S=128,cvs=document.createElement("canvas");cvs.width=cvs.height=S;const g=cvs.getContext("2d");
+    const s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);
+    const prev=db.avatars[c];db.avatars[c]=cvs.toDataURL("image/jpeg",.82);URL.revokeObjectURL(url);
+    if(!save()){if(prev)db.avatars[c]=prev;else delete db.avatars[c];return;}
+    renderPickers();$("avChar").onchange();toast(c+" 頭像已更新");
+  };
+  img.onerror=()=>toast("讀唔到呢張圖");
+  img.src=url;e.target.value="";
+};
+$("avClear").onclick=()=>{const c=$("avChar").value;if(!db.avatars[c])return;delete db.avatars[c];save();renderPickers();$("avChar").onchange();};
+
+function renderData(){
+  $("tagManage").innerHTML=db.tags.length?db.tags.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)} ✕</button>`).join(""):`<span class="hint">未有選項</span>`;
+  fillSelect($("avChar"),chars(),$("avChar").value||myChar());$("avChar").onchange();
+  $("customChips").innerHTML=db.customChars.length?db.customChars.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)} ✕</button>`).join(""):`<span class="hint">未有自訂角色</span>`;
+  const list=charsWithData();
+  if(!list.length){$("overview").innerHTML=`<div class="empty">未有記錄</div>`;return;}
+  $("overview").innerHTML=`<table><tr><th>角色</th><th class="num">場數</th><th class="num">勝率</th><th class="num">而家</th></tr>`+
+    list.map(c=>{const m=sorted(db.matches.filter(x=>x.my===c));const w=m.filter(x=>x.result==="W").length;const last=m[m.length-1];
+      return `<tr><td><div style="display:flex;align-items:center;gap:8px">${avatar(c,"sm")}${esc(c)}</div></td><td class="num">${m.length}</td><td class="num">${Math.round(w/m.length*100)}%</td><td class="num">${last.score} ${last.type}<br><span style="font-size:11px;color:var(--muted)">${rankOf(last.score,last.type)}</span></td></tr>`;}).join("")+`</table>`;
+}
+
+/* ---------- init ---------- */
+recompute();save();
+setType(db.lastType[myChar()]||"LP");
+refreshAdd();
+})();
+</script>
+</body>
+</html>
