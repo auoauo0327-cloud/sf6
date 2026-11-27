@@ -347,7 +347,7 @@ function load(){
   let d=null;
   try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}
   if(!d||!Array.isArray(d.matches))d={matches:[]};
-  d=Object.assign({customChars:[],lastChar:"",lastType:{},tags:DEFAULT_TAGS.slice(),avatars:{},deleted:{},su:0},d);
+  d=Object.assign({customChars:[],lastChar:"",lastType:{},tags:DEFAULT_TAGS.slice(),avatars:{},deleted:{},sm:{},sdel:{}},d);
   // migrate old names
   d.matches.forEach(m=>{if(RENAME[m.my])m.my=RENAME[m.my];if(RENAME[m.opp])m.opp=RENAME[m.opp];
     if(!Array.isArray(m.tags))m.tags=[];
@@ -368,14 +368,19 @@ function recompute(){
 const MF=["id","ts","u","my","opp","result","type","delta","set","tags","note","review","reviewed"];
 function clean(m){const o={};MF.forEach(k=>{if(m[k]!==undefined)o[k]=m[k];});return o;}
 function sig(m){const o=clean(m);delete o.u;return JSON.stringify(o);}
-function setSig(){return JSON.stringify([db.tags,db.customChars,db.avatars]);}
-let snap=new Map(),ssnap="";
-function buildSnap(){snap=new Map(db.matches.map(m=>[m.id,sig(m)]));ssnap=setSig();}
+/* settings are tracked per item: t:<tag>, c:<custom char>, a:<avatar char> */
+function setItems(p){const o={};(p.tags||[]).forEach(t=>o["t:"+t]="1");(p.customChars||[]).forEach(c=>o["c:"+c]="1");
+  Object.entries(p.avatars||{}).forEach(([k,v])=>{if(v)o["a:"+k]=v;});return o;}
+let snap=new Map(),ssnap={};
+function buildSnap(){snap=new Map(db.matches.map(m=>[m.id,sig(m)]));ssnap=setItems(db);}
 function bump(){
   const now=Date.now(),seen=new Set();
   db.matches.forEach(m=>{seen.add(m.id);const j=sig(m);if(snap.get(m.id)!==j){m.u=now;snap.set(m.id,j);}});
   [...snap.keys()].forEach(id=>{if(!seen.has(id)){db.deleted[id]=now;snap.delete(id);}});
-  const sj=setSig();if(sj!==ssnap){db.su=now;ssnap=sj;}
+  const it=setItems(db);
+  Object.keys(it).forEach(k=>{if(ssnap[k]!==it[k]){db.sm[k]=now;delete db.sdel[k];}});
+  Object.keys(ssnap).forEach(k=>{if(!(k in it)){db.sdel[k]=now;delete db.sm[k];}});
+  ssnap=it;
 }
 function persist(){
   try{localStorage.setItem(KEY,JSON.stringify(db,(k,v)=>k==="_d"||k==="score"?undefined:v));return true;}
@@ -874,24 +879,36 @@ function setStatus(k,msg){
 function payload(){
   const del={};Object.keys(db.deleted).sort().forEach(k=>del[k]=db.deleted[k]);
   return {v:1,matches:db.matches.map(clean).sort((a,b)=>a.id<b.id?-1:1),deleted:del,
-    tags:db.tags,customChars:db.customChars,avatars:db.avatars,su:db.su||0};
+    tags:db.tags,customChars:db.customChars,avatars:db.avatars,sm:db.sm,sdel:db.sdel};
 }
 function merge(a,b){
   const del={};[b.deleted||{},a.deleted||{}].forEach(d=>Object.entries(d).forEach(([k,v])=>{del[k]=Math.max(del[k]||0,v);}));
   const map=new Map();
   (b.matches||[]).concat(a.matches||[]).forEach(m=>{if(!m||!m.id||del[m.id])return;
     const o=map.get(m.id);if(!o||(m.u||m.ts)>(o.u||o.ts))map.set(m.id,clean(m));});
-  const s=(a.su||0)>=(b.su||0)?a:b;
   const d2={};Object.keys(del).sort().forEach(k=>d2[k]=del[k]);
+  // settings: newest event per item wins; on a tie, keep the item (local value first)
+  const ia=setItems(a),ib=setItems(b),sm={},sdel={},keep={};
+  const keys=new Set([...Object.keys(ia),...Object.keys(ib),...Object.keys(a.sdel||{}),...Object.keys(b.sdel||{})]);
+  keys.forEach(k=>{
+    const ua=k in ia?((a.sm||{})[k]||0):-1,ub=k in ib?((b.sm||{})[k]||0):-1;
+    const dl=Math.max((a.sdel||{})[k]||0,(b.sdel||{})[k]||0);
+    const up=Math.max(ua,ub);
+    if(up>=0&&up>=dl){keep[k]=ua>ub?ia[k]:ub>ua?ib[k]:(k in ib&&(!(k in ia)||ib[k]>ia[k])?ib[k]:ia[k]);if(up>0)sm[k]=up;}
+    else if(dl>0)sdel[k]=dl;
+  });
+  const ord=(x,y,p)=>[...new Set([...(x||[]),...(y||[])])].filter(v=>(p+v) in keep);
+  const av={};Object.keys(keep).filter(k=>k.startsWith("a:")).sort().forEach(k=>av[k.slice(2)]=keep[k]);
+  const srt=o=>{const r={};Object.keys(o).sort().forEach(k=>r[k]=o[k]);return r;};
   return {v:1,matches:[...map.values()].sort((x,y)=>x.id<y.id?-1:1),deleted:d2,
-    tags:(s.tags||[]).slice(),customChars:(s.customChars||[]).slice(),avatars:Object.assign({},s.avatars||{}),su:s.su||0};
+    tags:ord(a.tags,b.tags,"t:"),customChars:ord(a.customChars,b.customChars,"c:"),avatars:av,sm:srt(sm),sdel:srt(sdel)};
 }
 function stable(p){return JSON.stringify(merge(p,{v:1}));}
 function applyMerged(m){
   const cur=payload(),next=merge(cur,m); // keep edits made while syncing
   if(JSON.stringify(next)===JSON.stringify(cur))return false;
   db.matches=next.matches.map(x=>Object.assign({},x,{tags:(x.tags||[]).slice()}));
-  db.deleted=next.deleted;db.tags=next.tags;db.customChars=next.customChars;db.avatars=next.avatars;db.su=next.su;
+  db.deleted=next.deleted;db.tags=next.tags;db.customChars=next.customChars;db.avatars=next.avatars;db.sm=next.sm;db.sdel=next.sdel;
   recompute();buildSnap();persist();
   refreshAdd();const on=document.querySelector("nav button.on");if(on&&on.dataset.tab!=="add")on.click();
   return true;
